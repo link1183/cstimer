@@ -1,0 +1,4 @@
+.git
+npm_export
+dist/local
+dist/js/cstimer*.js

@@ -63,10 +63,12 @@ var storage = execMain(function() {
 						objectStore.put(times.slice(i * 100, (i + 1) * 100), getID(sessionIdx, i));
 					}
 				}, function() {
+					kernel.pushSignal('storage', ['set', sessionIdx]);
 					resolve(times);
 				});
 			} else {
 				localStorage['session' + sessionIdx] = JSON.stringify(times);
+				kernel.pushSignal('storage', ['set', sessionIdx]);
 				resolve(times);
 			}
 		});
@@ -123,10 +125,14 @@ var storage = execMain(function() {
 						cursor["continue"]();
 					}
 				};
-			}, callback);
+			}, function() {
+				kernel.pushSignal('storage', ['del', sessionIdx]);
+				callback && callback();
+			});
 		} else {
 			localStorage['session' + sessionIdx] = localStorage['session' + sessionIdxMax];
 			delete localStorage['session' + sessionIdxMax];
+			kernel.pushSignal('storage', ['del', sessionIdx]);
 			callback && requestAnimFrame(callback);
 		}
 	}
@@ -174,11 +180,15 @@ var storage = execMain(function() {
 							objectStore.put(times.slice(i * 100, (i + 1) * 100), getID(sessionIdx, i));
 						}
 					}
-				}, resolve, curDB);
+				}, function() {
+					kernel.pushSignal('storage', ['import']);
+					resolve();
+				}, curDB);
 			} else {
 				for (var sessionIdx = 1; sessionIdx <= ~~kernel.getProp('sessionN'); sessionIdx++) {
 					localStorage['session' + sessionIdx] = mathlib.obj2str(obj['session' + sessionIdx]);
 				}
+				kernel.pushSignal('storage', ['import']);
 				resolve();
 			}
 		});

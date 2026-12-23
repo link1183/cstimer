@@ -27,6 +27,7 @@ lib/cubeutil.js \
 lib/puzzlefactory.js \
 kernel.js \
 export.js \
+cubedb.js \
 logohint.js \
 timer.js \
 timer/input.js \

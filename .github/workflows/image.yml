@@ -1,0 +1,72 @@
+name: Build and deploy the self-hosted image
+
+on:
+  push:
+    branches: ["master"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: image
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/link1183/cstimer
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/Dockerfile
+          build-args: VERSION=${{ github.sha }}
+          push: true
+          tags: ${{ env.IMAGE }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # The manifests live in the cube-db repo; this only picks up the new image.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: tailscale/github-action@v3
+        with:
+          oauth-client-id: ${{ secrets.TAILSCALE_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TAILSCALE_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - name: Restart cstimer
+        env:
+          KUBECONFIG_B64: ${{ secrets.KUBECONFIG }}
+        run: |
+          mkdir -p ~/.kube
+          echo "$KUBECONFIG_B64" | base64 -d > ~/.kube/config
+          chmod 600 ~/.kube/config
+          # .ts.net names do not resolve reliably on GitHub runners
+          # (tailscale/github-action#101), so read the IP from tailscaled.
+          K8S_HOST=$(grep -oP '(?<=server: https://)[^:/]+' ~/.kube/config)
+          K8S_IP=$(tailscale status --json | jq -r --arg host "$K8S_HOST." \
+            '([.Self] + ([.Peer[]?])) | .[] | select(.DNSName == $host) | .TailscaleIPs[0]')
+          if [ -z "$K8S_IP" ]; then
+            echo "::error::could not find $K8S_HOST in tailscale status --json"
+            exit 1
+          fi
+          echo "$K8S_IP $K8S_HOST" | sudo tee -a /etc/hosts
+          kubectl -n cube-db rollout restart deployment cstimer
+          kubectl -n cube-db rollout status deployment cstimer --timeout=120s

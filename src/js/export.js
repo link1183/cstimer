@@ -66,11 +66,13 @@ var exportFunc = execMain(function() {
 				var wcaData = $.getStorage('wcaData', '{}', true);
 				var gglData = $.getStorage('gglData', '{}', true);
 				var locData = $.getStorage('locData', '{}', true);
+				var cubeDb = $.getStorage('cubeDb', '{}', true);
 				localStorage.clear();
 				$.setStorage('devData', devData, true);
 				$.setStorage('wcaData', wcaData, true);
 				$.setStorage('gglData', gglData, true);
 				$.setStorage('locData', locData, true);
+				$.setStorage('cubeDb', cubeDb, true);
 				$.setStorage('properties', mathlib.obj2str(data['properties']), true);
 				kernel.loadProp();
 			}
@@ -108,6 +110,7 @@ var exportFunc = execMain(function() {
 	}
 
 	function showExportDiv() {
+		cubedb.getDiv(); // refresh its status
 		updateExpString().then(function() {
 			if (window.Blob) {
 				var blob = new Blob([expString], {
@@ -278,7 +281,7 @@ var exportFunc = execMain(function() {
 		kernel.regProp('kernel', 'expp', 0, PROPERTY_IMPPREV, [false]);
 
 		kernel.addButton('export', BUTTON_EXPORT, showExportDiv, 2);
-		exportDiv.append('<br>', exportTable, exportOauthDiv);
+		exportDiv.append('<br>', exportTable, cubedb.getDiv(), exportOauthDiv);
 		if (window.FileReader && window.Blob) {
 			var reader = new FileReader();
 			reader.onload = importData;
