@@ -5,13 +5,12 @@ server {
     absolute_redirect off;
 
     gzip on;
-    gzip_types text/css application/javascript application/json text/csv;
+    gzip_types text/css application/javascript text/javascript application/json text/csv;
     client_max_body_size 64m;
 
-    # File names carry no version, so always revalidate
-    add_header Cache-Control no-cache;
-
     location / {
+        # File names carry no version, so always revalidate
+        add_header Cache-Control no-cache;
         try_files $uri $uri/ =404;
     }
 
@@ -26,7 +25,8 @@ server {
         return 204;
     }
 
-    location /api {
+    # cube-db: its API, and the statistics web app
+    location ~ ^/(api|stats)(/|$) {
         proxy_pass ${API_UPSTREAM};
         proxy_set_header Host $host;
         proxy_read_timeout 90s;
