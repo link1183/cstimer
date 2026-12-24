@@ -60,7 +60,8 @@ jobs:
           chmod 600 ~/.kube/config
           # .ts.net names do not resolve reliably on GitHub runners
           # (tailscale/github-action#101), so read the IP from tailscaled.
-          K8S_HOST=$(grep -oP '(?<=server: https://)[^:/]+' ~/.kube/config)
+          K8S_HOST=$(grep -oPm1 'server: "?https://\K[^:/"]+' ~/.kube/config) ||
+            { echo "::error::no server address in the KUBECONFIG secret"; exit 1; }
           K8S_IP=$(tailscale status --json | jq -r --arg host "$K8S_HOST." \
             '([.Self] + ([.Peer[]?])) | .[] | select(.DNSName == $host) | .TailscaleIPs[0]')
           if [ -z "$K8S_IP" ]; then
