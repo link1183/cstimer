@@ -81,6 +81,7 @@ var cubedb = execMain(function() {
 		changes++;
 		if (!cfg.dirty) {
 			setCfg({ dirty: 1 });
+			renderStatus();
 		}
 		if (!cfg.hold && !running) {
 			schedule(SYNC_DELAY);
@@ -294,27 +295,82 @@ var cubedb = execMain(function() {
 		isEnabled(getCfg()) ? sync(true) : editSettings();
 	});
 	var settingsButton = $('<a class="click"/>').html('Sync settings (cube-db)').click(editSettings);
+	var statsButton = $('<a class="click"/>').html('Open the stats (cube-db)').click(function() {
+		var cfg = getCfg();
+		isEnabled(cfg) ? window.open(statsUrl(cfg), 'cubedb-stats') : editSettings();
+	});
 	var div = $('<div>').append(
 		$('<table class="expOauth expUpDown">').append(
 			$('<tr>').append(
 				$('<td>').append(syncButton),
 				$('<td>').append(settingsButton)),
-			$('<tr>').append($('<td colspan=2>').append(statusDiv))));
+			$('<tr>').append($('<td colspan=2>').append(statusDiv)),
+			$('<tr>').append($('<td colspan=2>').append(statsButton))));
+
+	// The stats app is served next to the API: /api -> /stats/
+	function statsUrl(cfg) {
+		return cfg.url.replace(/\/api$/, '') + '/stats/';
+	}
+
+	// shortcut: mirrors cube-db's internal/events GuessCsTimer; update both together
+	var EVENTS = {
+		'222so': '222', '444wca': '444', '555wca': '555', '666wca': '666', '777wca': '777',
+		'333ni': '333bf', '333fm': '333fm', '333oh': '333oh', 'r3ni': '333mbf',
+		'clkwca': 'clock', 'clkwcab': 'clock', 'mgmp': 'minx', 'pyrso': 'pyram', 'skbso': 'skewb', 'sqrs': 'sq1',
+		'444bld': '444bf', '555bld': '555bf'
+	};
+
+	// The WCA event of the current session, or undefined when it is not clearly one.
+	function currentEvent() {
+		var data = {};
+		try {
+			data = mathlib.str2obj(kernel.getProp('sessionData')) || {};
+		} catch (e) {}
+		var sess = data[~~kernel.getProp('session')] || {};
+		var scr = (sess['opt'] || {})['scrType'] || '';
+		if (scr == '' || scr == '333') {
+			return /^(\d{1,2}|3x3(x3)?|333|rubik'?s cube)$/.test(String(sess['name']).trim().toLowerCase()) ? '333' : undefined;
+		}
+		return EVENTS[scr];
+	}
+
+	// Always in view, next to the logo: says this is the self-hosted csTimer and
+	// whether its solves reach cube-db. A click opens the stats of this session.
+	// Text only: logohint takes the logo's grandchildren as its message area.
+	var badge = $('<span class="cubedb-badge">cube-db</span>').click(function(e) {
+		e.stopPropagation(); // the logo would open the about dialog
+		var cfg = getCfg();
+		if (!isEnabled(cfg) || cfg.hold == 'wrong token') {
+			editSettings();
+		} else if (cfg.hold || failed) {
+			sync(true);
+		} else {
+			var ev = currentEvent();
+			window.open(statsUrl(cfg) + (ev ? '#/event/' + ev + '?period=session' : ''), 'cubedb-stats');
+		}
+	});
 
 	function renderStatus() {
 		var cfg = getCfg();
 		var msg = 'Sync is off';
+		var state = 'off';
 		if (running) {
 			msg = 'Syncing...';
+			state = 'busy';
 		} else if (isEnabled(cfg)) {
 			msg = cfg.last ? 'Last sync: ' + new Date(cfg.last).toLocaleString() : 'Not synced yet';
+			state = 'ok';
 			if (cfg.hold || failed) {
 				msg += ' - ' + (cfg.hold || failed);
+				state = 'bad';
 			} else if (cfg.dirty) {
 				msg += ' - changes waiting';
+				state = 'busy';
 			}
 		}
 		statusDiv.text(msg);
+		var hint = state == 'off' ? 'Click to set up' : state == 'bad' ? 'Click to retry' : 'Click for the stats of this session';
+		badge.attr({ 'class': 'cubedb-badge ' + state, 'title': 'cube-db: ' + msg + '. ' + hint });
 	}
 
 	function getDiv() {
@@ -323,6 +379,10 @@ var cubedb = execMain(function() {
 	}
 
 	$(function() {
+		// short, so that tabs show it; keeps kernel's [UNSAFE] in front
+		document.title = document.title.replace(/csTimer.*/, 'csTimer · self-hosted');
+		$('#logo').append(badge);
+		renderStatus();
 		kernel.regListener('cubedb', 'storage', markDirty);
 		kernel.regListener('cubedb', 'property', function() {
 			var cfg = getCfg();

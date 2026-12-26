@@ -1512,3 +1512,31 @@ html.cspt:not(.m) .mywindow, html.cspt:not(.m) #leftbar {
 html.cspt:not(.m) .mywindow:hover, html.cspt:not(.m) #leftbar:hover {
     z-index: 1 !important;
 }
+
+/* cube-db: sync badge in the corner of the logo, see cubedb.js */
+#logo .cubedb-badge {
+	position: absolute;
+	right: 0.35em;
+	bottom: 0.3em;
+	padding: 2px 7px;
+	border-radius: 9px;
+	background: rgba(0, 0, 0, 0.35);
+	color: #fff;
+	font: bold 11px sans-serif;
+	line-height: 14px;
+	white-space: nowrap;
+	cursor: pointer;
+}
+#logo .cubedb-badge::before {
+	content: '';
+	display: inline-block;
+	width: 7px;
+	height: 7px;
+	margin-right: 5px;
+	border-radius: 50%;
+	background: #999;
+}
+#logo .cubedb-badge.ok::before { background: #3c3; }
+#logo .cubedb-badge.busy::before { background: #fc3; }
+#logo .cubedb-badge.bad { background: #c22; }
+#logo .cubedb-badge.bad::before { background: #fff; }
